@@ -14,9 +14,7 @@ GO
 USE DreamHexDB;
 GO
 
--- ============================================
--- PLAYER TABLE
--- ============================================
+
 
 IF OBJECT_ID('Player', 'U') IS NULL
 BEGIN
@@ -35,9 +33,7 @@ PRINT 'Player table created!';
 END
 GO
 
--- ============================================
--- ITEM TABLE
--- ============================================
+
 
 IF OBJECT_ID('Item', 'U') IS NULL
 BEGIN
@@ -56,9 +52,6 @@ PRINT 'Item table created!';
 END
 GO
 
--- ============================================
--- INVENTORY TABLE
--- ============================================
 
 IF OBJECT_ID('Inventory', 'U') IS NULL
 BEGIN
@@ -81,9 +74,7 @@ PRINT 'Inventory table created!';
 END
 GO
 
--- ============================================
--- RECIPE TABLE
--- ============================================
+
 
 IF OBJECT_ID('Recipe', 'U') IS NULL
 BEGIN
@@ -104,9 +95,6 @@ PRINT 'Recipe table created!';
 END
 GO
 
--- ============================================
--- RECIPE INGREDIENT TABLE
--- ============================================
 
 IF OBJECT_ID('RecipeIngredient', 'U') IS NULL
 BEGIN

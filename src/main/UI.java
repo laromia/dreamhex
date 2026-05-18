@@ -5,7 +5,6 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontFormatException;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -55,16 +54,6 @@ public class UI {
 
         g2.setFont(maruMonica);
         g2.setColor(Color.white);
-        
-        // DEBUG INFO
-        if (gp.debugMode) {
-            g2.setFont(g2.getFont().deriveFont(Font.BOLD, 24f));
-            g2.setColor(Color.white);
-            g2.drawString("DEBUG MODE: ON", 20, 40);
-            g2.drawString("Map: " + gp.currentMap, 20, 70);
-            g2.drawString("State: " + gp.gameState, 20, 100);
-            g2.drawString("Entities: " + gp.entityList.size(), 20, 130);
-        }
 
         // TITLE STATE
         if (gp.gameState == gp.titleState) {
@@ -140,65 +129,54 @@ public class UI {
     }
     
     public void drawCraftingScreen() {
-        // Larger cleaner window
-        int frameX = gp.tileSize * 2;
+        int frameX = gp.tileSize * 3;
         int frameY = gp.tileSize;
-        int frameWidth = gp.screenWidth - (gp.tileSize * 4);
-        int frameHeight = gp.screenHeight - (gp.tileSize * 2);
+        int frameWidth = gp.tileSize * 14;
+        int frameHeight = gp.tileSize * 10;
         drawSubWindow(frameX, frameY, frameWidth, frameHeight);
         
         g2.setColor(new Color(230, 220, 255));
-        g2.setFont(g2.getFont().deriveFont(Font.BOLD, 42f));
-        String title = "Laboratoire d'Alchimie";
+        g2.setFont(g2.getFont().deriveFont(Font.BOLD, 36f));
+        String title = "Crafting";
         int x = getXforCenteredText(title);
-        g2.drawString(title, x, frameY + 60);
+        g2.drawString(title, x, frameY + 50);
         
         // Show recipes
-        int textX = frameX + 60;
-        int textY = frameY + 130;
+        g2.setFont(g2.getFont().deriveFont(Font.PLAIN, 28f));
+        int textX = frameX + 30;
+        int textY = frameY + 100;
         
         for (int i = 0; i < gp.craftingManager.recipes.size(); i++) {
             dreamhex.Recipe recipe = gp.craftingManager.recipes.get(i);
             boolean canCraft = gp.craftingManager.canCraft(recipe, gp.player);
+            String recipeText = recipe.name;
             
-            // Highlight selected recipe
             if (i == commandNum) {
-                g2.setColor(new Color(200, 170, 255, 100));
-                g2.fillRoundRect(textX - 20, textY - 40, frameWidth - 120, 90, 20, 20);
-                g2.setColor(Color.white);
-                g2.drawString(">", textX - 45, textY + 15);
+                g2.setColor(new Color(200, 170, 255));
+                g2.drawString(">", textX - 25, textY);
             }
             
-            // Recipe name
-            g2.setFont(g2.getFont().deriveFont(Font.BOLD, 32f));
-            g2.setColor(canCraft ? Color.white : new Color(150, 150, 170));
-            g2.drawString(recipe.name, textX, textY + 15);
+            g2.setColor(canCraft ? new Color(235, 235, 255) : new Color(140, 140, 155));
+            g2.drawString(recipeText, textX, textY);
+            textY += 40;
             
-            // Ingredients with icons
-            g2.setFont(g2.getFont().deriveFont(Font.PLAIN, 22f));
-            int ingX = textX + 350;
+            // Show ingredients
+            g2.setColor(new Color(180, 170, 210));
+            g2.drawString("Ingrédients:", textX + 20, textY);
             for (int j = 0; j < recipe.ingredients.size(); j++) {
-                object.Ingredient ing = recipe.ingredients.get(j);
-                
-                // Draw icon
-                if (ing.down1 != null) {
-                    g2.drawImage(ing.down1, ingX, textY - 20, 40, 40, null);
-                }
-                
-                // Draw name
+                int ingredientX = textX + 220 + j * 180;
                 g2.setColor(canCraft ? new Color(210, 200, 245) : new Color(120, 120, 140));
-                g2.drawString(ing.name, ingX + 45, textY + 10);
-                ingX += 200;
+                g2.drawString(recipe.ingredients.get(j).name, ingredientX, textY);
             }
-            
-            textY += 100;
+            textY += 60;
         }
         
-        // Instructions at the bottom
+        // Instructions
         g2.setFont(g2.getFont().deriveFont(Font.PLAIN, 24f));
         g2.setColor(new Color(240, 220, 120));
-        int footerY = frameY + frameHeight - 40;
-        g2.drawString("[W/S] Sélection   [ENTER] Fabriquer   [ESC] Quitter", frameX + 60, footerY);
+        g2.drawString("[W/S] Sélection", frameX + 30, frameY + frameHeight - 70);
+        g2.drawString("[ENTER] Fabriquer", frameX + 30, frameY + frameHeight - 40);
+        g2.drawString("[ESC] Retour", frameX + 30, frameY + frameHeight - 10);
     }
     
     public void drawShopScreen() {
@@ -325,27 +303,14 @@ public class UI {
         int height = gp.tileSize * 4;
 
         drawSubWindow(x, y, width, height);
-        
-        // NAME TAG (optional)
-        if (gp.npc[gp.currentMap][0] != null) { // Simple check for now
-             // We'd need to know which NPC we are talking to. 
-             // Let's assume Entity.speak sets a npcName in UI
-        }
 
-        g2.setFont(g2.getFont().deriveFont(Font.ITALIC, 28F));
+        g2.setFont(g2.getFont().deriveFont(Font.PLAIN, 32F));
         x += gp.tileSize;
         y += gp.tileSize;
 
-        if (currentDialogue != null) {
-            for (String line : currentDialogue.split("\n")) {
-                // Shadow for text
-                g2.setColor(new Color(0, 0, 0, 150));
-                g2.drawString(line, x + 2, y + 2);
-                
-                g2.setColor(Color.white);
-                g2.drawString(line, x, y);
-                y += 40;
-            }
+        for (String line : currentDialogue.split("\n")) {
+            g2.drawString(line, x, y);
+            y += 40;
         }
     }
 

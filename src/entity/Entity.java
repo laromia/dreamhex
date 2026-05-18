@@ -1,9 +1,7 @@
 package entity;
 
 import java.awt.AlphaComposite;
-import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -24,10 +22,9 @@ public class Entity {
     public BufferedImage attackUp1, attackUp2, attackDown1, attackDown2, attackLeft1, attackLeft2, attackRight1,
             attackRight2;
     public BufferedImage image, image2, image3;
-    public Rectangle solidArea = new Rectangle(8, 16, 32, 32);
+    public Rectangle solidArea = new Rectangle(0, 0, 48, 48);
     public Rectangle attackArea = new Rectangle(0, 0, 0, 0);
-    public int solidAreaDefaultX = 8;
-    public int solidAreaDefaultY = 16;
+    public int solidAreaDefaultX, solidAreaDefaultY;
     public boolean collision = false;
     String dialogues[] = new String[20];
 
@@ -77,13 +74,6 @@ public class Entity {
     public Entity currentWeapon;
     public Entity currentShield;
     public Projectile projectile;
-    
-    // AI ATTRIBUTES
-    public int detectionRange = 0;
-    public boolean chasing = false;
-    public int startX, startY;
-    public int patrolRange = 0;
-    public double scale = 1.0;
 
     // ITEM ATTRIBUTES
     public ArrayList<Entity> inventory = new ArrayList<>();
@@ -111,112 +101,10 @@ public class Entity {
         this.gp = gp;
     }
 
-    // --- SYSTEM METHODS ---
+    public void setAction() {
+    }
     
-    public void update() {
-        if (type == type_monster && gp.debugMode && rng.nextInt(300) == 0) {
-            System.out.println("DEBUG: Updating monster " + name + " at " + worldX + "," + worldY + " (alive=" + alive + ")");
-        }
-        
-        if (knockBack == true) {
-            handleKnockBack();
-        } else {
-            handleAction();
-        }
-        
-        updateAnimation();
-        updateCounters();
-    }
-
-    protected void handleAction() {
-        setAction();
-        
-        if (pausing) return; // Don't check collision or move if pausing
-        
-        checkCollision();
-
-        if (collisionOn == false) {
-            move();
-        } else {
-            handleCollisionResponse();
-        }
-    }
-
-    protected void move() {
-        int nextX = worldX;
-        int nextY = worldY;
-
-        switch (direction) {
-            case "up": nextY -= speed; break;
-            case "down": nextY += speed; break;
-            case "left": nextX -= speed; break;
-            case "right": nextX += speed; break;
-        }
-
-        // Clamp to map boundaries
-        int maxWorldX = gp.maxWorldCol * gp.tileSize - gp.tileSize;
-        int maxWorldY = gp.maxWorldRow * gp.tileSize - gp.tileSize;
-
-        if (nextX < 0) nextX = 0;
-        if (nextY < 0) nextY = 0;
-        if (nextX > maxWorldX) nextX = maxWorldX;
-        if (nextY > maxWorldY) nextY = maxWorldY;
-
-        worldX = nextX;
-        worldY = nextY;
-    }
-
-    protected void handleCollisionResponse() {
-        if (type != type_player && collisionOn) {
-            // If an NPC/Monster hits something, force a new direction in next frame
-            actionLockCounter = 1000; // Force immediate action change
-        }
-    }
-
-    protected void handleKnockBack() {
-        checkCollision();
-        if (collisionOn == true) {
-            knockBackCounter = 0;
-            knockBack = false;
-            speed = defaultSpeed;
-        } else {
-            // Move opposite to player direction or similar
-            // (Current logic uses gp.player.direction which is a bit weird but keeping for compatibility)
-            switch (gp.player.direction) {
-                case "up": worldY -= speed; break;
-                case "down": worldY += speed; break;
-                case "left": worldX -= speed; break;
-                case "right": worldX += speed; break;
-            }
-        }
-        knockBackCounter++;
-        if (knockBackCounter == 10) {
-            knockBackCounter = 0;
-            knockBack = false;
-            speed = defaultSpeed;
-        }
-    }
-
-    protected void updateAnimation() {
-        spriteCounter++;
-        if (spriteCounter > 26) {
-            spriteNum = (spriteNum == 1) ? 2 : 1;
-            spriteCounter = 0;
-        }
-    }
-
-    protected void updateCounters() {
-        if (invincible == true) {
-            invincibleCounter++;
-            if (invincibleCounter > 40) {
-                invincible = false;
-                invincibleCounter = 0;
-            }
-        }
-        if (shotAvailableCounter < 30) {
-            shotAvailableCounter++;
-        }
-        
+    protected void wander(int changeInterval, int pauseChancePercent, int minPauseFrames, int maxPauseFrames) {
         if (pausing) {
             pauseCounter++;
             speed = 0;
@@ -225,30 +113,12 @@ public class Entity {
                 pauseCounter = 0;
                 speed = defaultSpeed;
             }
-        } else {
-            speed = defaultSpeed;
+            return;
         }
-    }
-
-    public void setAction() {
-    }
-    
-    // --- AI & MOVEMENT ---
-
-    protected void checkDetection(int range, int stopChasingRange) {
-        int dist = (int) Math.sqrt(Math.pow(worldX - gp.player.worldX, 2) + Math.pow(worldY - gp.player.worldY, 2));
         
-        if (!chasing && dist < range * gp.tileSize) {
-            chasing = true;
-            speed = defaultSpeed + 1;
-        } else if (chasing && dist > stopChasingRange * gp.tileSize) {
-            chasing = false;
+        if (speed == 0) {
             speed = defaultSpeed;
         }
-    }
-
-    protected void wander(int changeInterval, int pauseChancePercent, int minPauseFrames, int maxPauseFrames) {
-        if (pausing) return;
         
         actionLockCounter++;
         if (actionLockCounter >= changeInterval || collisionOn) {
@@ -259,6 +129,7 @@ public class Entity {
                 pausing = true;
                 int span = Math.max(1, maxPauseFrames - minPauseFrames + 1);
                 pauseTime = minPauseFrames + rng.nextInt(span);
+                speed = 0;
                 return;
             }
             
@@ -270,94 +141,37 @@ public class Entity {
         }
     }
 
-    public void searchPath(int goalCol, int goalRow) {
-        if (rng.nextInt(100) < 5) System.out.println("DEBUG: " + name + " is pathfinding to " + goalCol + "," + goalRow);
-        int startCol = (worldX + solidArea.x) / gp.tileSize;
-        int startRow = (worldY + solidArea.y) / gp.tileSize;
-
-        gp.pFinder.setNodes(startCol, startRow, goalCol, goalRow);
-
-        if (gp.pFinder.search() == true) {
-            // NEXT WORLD X / Y
-            int nextX = gp.pFinder.pathList.get(0).col * gp.tileSize;
-            int nextY = gp.pFinder.pathList.get(0).row * gp.tileSize;
-
-            // ENTITY SOLID AREA POSITION
-            int enLeftX = worldX + solidArea.x;
-            int enRightX = worldX + solidArea.x + solidArea.width;
-            int enTopY = worldY + solidArea.y;
-            int enBottomY = worldY + solidArea.y + solidArea.height;
-
-            if (enTopY > nextY && enLeftX >= nextX && enRightX < nextX + gp.tileSize) {
-                direction = "up";
-            } else if (enTopY < nextY && enLeftX >= nextX && enRightX < nextX + gp.tileSize) {
-                direction = "down";
-            } else if (enTopY >= nextY && enBottomY < nextY + gp.tileSize) {
-                // LEFT OR RIGHT
-                if (enLeftX > nextX) {
-                    direction = "left";
-                } else if (enLeftX < nextX) {
-                    direction = "right";
-                }
-            } else if (enTopY > nextY && enLeftX > nextX) {
-                // UP OR LEFT
-                direction = "up";
-                checkCollision();
-                if (collisionOn == true) direction = "left";
-            } else if (enTopY > nextY && enLeftX < nextX) {
-                // UP OR RIGHT
-                direction = "up";
-                checkCollision();
-                if (collisionOn == true) direction = "right";
-            } else if (enTopY < nextY && enLeftX > nextX) {
-                // DOWN OR LEFT
-                direction = "down";
-                checkCollision();
-                if (collisionOn == true) direction = "left";
-            } else if (enTopY < nextY && enLeftX < nextX) {
-                // DOWN OR RIGHT
-                direction = "down";
-                checkCollision();
-                if (collisionOn == true) direction = "right";
-            }
-        }
+    public void damageReaction() {
     }
-
-    public void checkCollision() {
-        collisionOn = false;
-        gp.cChecker.checkTile(this);
-        gp.cChecker.checkObject(this, false);
-        gp.cChecker.checkEntity(this, gp.npc);
-        gp.cChecker.checkEntity(this, gp.monster);
-        gp.cChecker.checkEntity(this, gp.iTile);
-        boolean contactPlayer = gp.cChecker.checkPlayer(this);
-
-        if (this.type == type_monster && contactPlayer == true) {
-            damagePlayer(attack);
-        }
-    }
-
-    // --- INTERACTION & INVENTORY ---
 
     public void speak() {
-        int max = 0;
-        for (int i = 0; i < dialogues.length; i++) {
-            if (dialogues[i] == null) break;
-            max = i + 1;
-        }
-        
-        if (max > 0) {
-            int idx = (int) (Math.random() * max);
-            gp.ui.currentDialogue = dialogues[idx];
+        if (dialogues[dialogueIndex] == null) {
+            dialogueIndex = 0;
         }
 
-        // Face the player
+        gp.ui.currentDialogue = dialogues[dialogueIndex];
+        dialogueIndex++;
+
         switch (gp.player.direction) {
-            case "up": direction = "down"; break;
-            case "down": direction = "up"; break;
-            case "left": direction = "right"; break;
-            case "right": direction = "left"; break;
+            case "up":
+                direction = "down";
+                break;
+            case "down":
+                direction = "up";
+                break;
+            case "left":
+                direction = "right";
+                break;
+            case "right":
+                direction = "left";
+                break;
         }
+    }
+
+    public void use(Entity entity) {
+    }
+
+    public void checkDrop() {
     }
 
     public void dropItem(Entity droppedItem) {
@@ -371,15 +185,29 @@ public class Entity {
         }
     }
 
-    public void use(Entity entity) {}
-    public void checkDrop() {}
+    public Color getParticleColor() {
+        Color color = null;
 
-    // --- VISUALS & PARTICLES ---
+        return color;
+    }
 
-    public Color getParticleColor() { return null; }
-    public int getParticleSize() { return 0; }
-    public int getParticleSpeed() { return 0; }
-    public int getParticleMaxLife() { return 0; }
+    public int getParticleSize() {
+        int size = 0;
+
+        return size;
+    }
+
+    public int getParticleSpeed() {
+        int speed = 0;
+
+        return speed;
+    }
+
+    public int getParticleMaxLife() {
+        int maxLife = 0;
+
+        return maxLife;
+    }
 
     public void generateParticle(Entity generator, Entity target) {
         Color color = generator.getParticleColor();
@@ -397,25 +225,118 @@ public class Entity {
         gp.particleList.add(p4);
     }
 
+    public void checkCollision() {
+        collisionOn = false;
+        gp.cChecker.checkTile(this);
+        gp.cChecker.checkObject(this, false);
+        gp.cChecker.checkEntity(this, gp.npc);
+        gp.cChecker.checkEntity(this, gp.monster);
+        gp.cChecker.checkEntity(this, gp.iTile);
+        boolean contactPlayer = gp.cChecker.checkPlayer(this);
+
+        if (this.type == type_monster && contactPlayer == true) {
+            damagePlayer(attack);
+        }
+    }
+
+    public void update() {
+
+        if (knockBack == true) {
+            checkCollision();
+
+            if (collisionOn == true) {
+                knockBackCounter = 0;
+                knockBack = false;
+                speed = defaultSpeed;
+            } else if (collisionOn == false) {
+                switch (gp.player.direction) {
+                    case "up":
+                        worldY -= speed;
+                        break;
+                    case "down":
+                        worldY += speed;
+                        break;
+                    case "left":
+                        worldX -= speed;
+                        break;
+                    case "right":
+                        worldX += speed;
+                        break;
+                }
+            }
+            knockBackCounter++;
+
+            if (knockBackCounter == 10) {
+                knockBackCounter = 0;
+                knockBack = false;
+                speed = defaultSpeed;
+            }
+        } else {
+            setAction();
+            checkCollision();
+
+            // IF COLLISION IS FALSE, PLAYER CAN MOVE
+            if (collisionOn == false) {
+                switch (direction) {
+                    case "up":
+                        worldY -= speed;
+                        break;
+                    case "down":
+                        worldY += speed;
+                        break;
+                    case "left":
+                        worldX -= speed;
+                        break;
+                    case "right":
+                        worldX += speed;
+                        break;
+                }
+            }
+        }
+
+        spriteCounter++;
+        if (spriteCounter > 26) {
+            if (spriteNum == 1) {
+                spriteNum = 2;
+            } else if (spriteNum == 2) {
+                spriteNum = 1;
+            }
+            spriteCounter = 0;
+        }
+
+        if (invincible == true) {
+            invincibleCounter++;
+            if (invincibleCounter > 40) {
+                invincible = false;
+                invincibleCounter = 0;
+            }
+        }
+
+        if (shotAvailableCounter < 30) {
+            shotAvailableCounter++;
+        }
+    }
+
     public void damagePlayer(int attack) {
         if (gp.player.invincible == false) {
-            System.out.println("DEBUG: PLAYER HIT by " + name + "! Attack: " + attack);
-            gp.playSE(6); // Damage sound
+            // ADD DAMAGE
+            gp.playSE(6);
 
-            int damage = attack - gp.player.defense;
-            if (damage < 1) damage = 1; // Minimum 1 damage
-
-            gp.player.life -= damage;
+            int damage = Math.max(0, attack - gp.player.defense);
+            if (gp.player.maxLife > 0) {
+                gp.player.life -= damage;
+                if (gp.player.life < 0) gp.player.life = 0;
+                gp.ui.addMessage("Vous subissez " + damage + " dégâts");
+                if (gp.player.life <= 0) {
+                    gp.gameState = gp.gameOverState;
+                }
+            }
             gp.player.invincible = true;
-            
-            System.out.println("DEBUG: PLAYER HP = " + gp.player.life);
+            gp.player.invincibleCounter = 0;
         }
     }
 
     public void draw(Graphics2D g2) {
-        if (gp.debugMode && rng.nextInt(1000) == 0) {
-            System.out.println("DEBUG: Drawing entity " + name + " at world " + worldX + "," + worldY);
-        }
         BufferedImage image = null;
         int screenX = worldX - gp.player.worldX + gp.player.screenX;
         int screenY = worldY - gp.player.worldY + gp.player.screenY;
@@ -493,47 +414,7 @@ public class Entity {
                 dyingAnimation(g2);
             }
 
-            int drawWidth = (int)(gp.tileSize * scale);
-            int drawHeight = (int)(gp.tileSize * scale);
-            int drawX = screenX - (drawWidth - gp.tileSize) / 2;
-            int drawY = screenY - (drawHeight - gp.tileSize);
-            
-            if (type == type_monster && gp.debugMode && rng.nextInt(500) == 0) {
-                System.out.println("DEBUG: Drawing monster " + name + " at screen " + screenX + "," + screenY + " (alive=" + alive + " dying=" + dying + ")");
-            }
-            
-            g2.drawImage(image, drawX, drawY, drawWidth, drawHeight, null);
-
-            // DEBUG MODE RENDERING
-            if (gp.debugMode) {
-                // Draw Solid Area
-                g2.setColor(Color.red);
-                g2.setStroke(new BasicStroke(1));
-                g2.drawRect(screenX + solidArea.x, screenY + solidArea.y, solidArea.width, solidArea.height);
-                
-                // Draw Detection Range
-                if (type == type_monster) {
-                    g2.setColor(Color.yellow);
-                    int r = detectionRange * gp.tileSize;
-                    g2.drawOval(screenX + gp.tileSize/2 - r, screenY + gp.tileSize/2 - r, r*2, r*2);
-                }
-                
-                // Draw Info
-                g2.setColor(Color.white);
-                g2.setFont(g2.getFont().deriveFont(Font.BOLD, 12f));
-                String info = name + " [" + direction + "] p:" + pausing + " coll:" + collisionOn;
-                g2.drawString(info, screenX, screenY - 5);
-                
-                // Draw Path target if any
-                if (onPath && gp.pFinder.pathList.size() > 0) {
-                    g2.setColor(Color.cyan);
-                    for (int i = 0; i < gp.pFinder.pathList.size(); i++) {
-                        int pathX = gp.pFinder.pathList.get(i).col * gp.tileSize - gp.player.worldX + gp.player.screenX;
-                        int pathY = gp.pFinder.pathList.get(i).row * gp.tileSize - gp.player.worldY + gp.player.screenY;
-                        g2.fillRect(pathX + 16, pathY + 16, 16, 16);
-                    }
-                }
-            }
+            g2.drawImage(image, screenX, screenY, null);
 
             changeAlpha(g2, 1f);
         }
@@ -592,5 +473,78 @@ public class Entity {
             e.printStackTrace();
         }
         return image;
+    }
+
+    public void searchPath(int goalCol, int goalRow) {
+        int startCol = (worldX + solidArea.x) / gp.tileSize;
+        int startRow = (worldY + solidArea.y) / gp.tileSize;
+
+        gp.pFinder.setNodes(startCol, startRow, goalCol, goalRow);
+
+        if (gp.pFinder.search() == true) {
+            // NEXT WORLD X / Y
+            int nextX = gp.pFinder.pathList.get(0).col * gp.tileSize;
+            int nextY = gp.pFinder.pathList.get(0).row * gp.tileSize;
+
+            // ENTITY SOLID AREA POSITION
+            int enLeftX = worldX + solidArea.x;
+            int enRightX = worldX + solidArea.x + solidArea.width;
+            int enTopY = worldY + solidArea.y;
+            int enBottomY = worldY + solidArea.y + solidArea.height;
+
+            if (enTopY > nextY && enLeftX >= nextX && enRightX < nextX + gp.tileSize) {
+                direction = "up";
+            } else if (enTopY < nextY && enLeftX >= nextX && enRightX < nextX + gp.tileSize) {
+                direction = "down";
+            } else if (enTopY >= nextY && enBottomY < nextY + gp.tileSize) {
+                // LEFT OR RIGHT
+                if (enLeftX > nextX) {
+                    direction = "left";
+                }
+                if (enLeftX < nextX) {
+                    direction = "right";
+                }
+            } else if (enTopY > nextY && enLeftX > nextX) {
+                // UP OR LEFT
+                direction = "up";
+                checkCollision();
+
+                if (collisionOn == true) {
+                    direction = "left";
+                }
+            } else if (enTopY > nextY && enLeftX < nextX) {
+                // UP OR RIGHT
+                direction = "up";
+                checkCollision();
+
+                if (collisionOn == true) {
+                    direction = "right";
+                }
+            } else if (enTopY < nextY && enLeftX > nextX) {
+                // DOWN OR LEFT
+                direction = "down";
+                checkCollision();
+
+                if (collisionOn == true) {
+                    direction = "left";
+                }
+            } else if (enTopY < nextY && enLeftX < nextX) {
+                // DOWN OR RIGHT
+                direction = "down";
+                checkCollision();
+
+                if (collisionOn == true) {
+                    direction = "right";
+                }
+            }
+
+            // IF REACH ThE GOAL, STOP THE SEARCH
+            // int nextCol = gp.pFinder.pathList.get(0).col;
+            // int nextRow = gp.pFinder.pathList.get(0).row;
+
+            // if (nextCol == goalCol && nextRow == goalRow) {
+            // onPath = false;
+            // }
+        }
     }
 }

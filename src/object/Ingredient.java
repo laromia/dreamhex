@@ -13,5 +13,7 @@ public class Ingredient extends Entity {
         name = "Ingredient";
         description = "[" + name + "]\nUn ingredient magique.";
         price = 10;
+        defaultSpeed = 0;
+        speed = 0;
     }
 }

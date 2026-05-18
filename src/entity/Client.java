@@ -9,26 +9,24 @@ public class Client extends Entity {
     
     public Order order;
     public boolean isServed;
+    private boolean leaving;
+    private int leaveCol;
+    private int leaveRow;
+    private int leaveCounter;
     
     public Client(GamePanel gp) {
         super(gp);
         type = type_npc;
         name = "Client";
         isServed = false;
+        leaving = false;
+        leaveCol = 12;
+        leaveRow = 13;
+        leaveCounter = 0;
         setDefaultValues();
         getImage();
         setRandomOrder();
         setDialogue();
-    }
-    
-    @Override
-    public void setAction() {
-        if (!isServed) {
-            wander(40, 10, 15, 40);
-        } else {
-            // Leave the shop or stay static
-            direction = "down";
-        }
     }
     
     public void setDefaultValues() {
@@ -63,8 +61,31 @@ public class Client extends Entity {
     }
     
     @Override
+    public void setAction() {
+        if (isServed) {
+            leaving = true;
+        }
+        
+        if (leaving) {
+            leaveCounter++;
+            int myCol = worldX / gp.tileSize;
+            int myRow = worldY / gp.tileSize;
+            if ((Math.abs(myCol - leaveCol) <= 1 && Math.abs(myRow - leaveRow) <= 1) || leaveCounter >= 600) {
+                despawnSelf();
+                return;
+            }
+            searchPath(leaveCol, leaveRow);
+            return;
+        }
+        
+        wander(170, 50, 30, 90);
+    }
+    
+    @Override
     public void speak() {
         if (isServed) {
+            leaving = true;
+            leaveCounter = 0;
             gp.ui.currentDialogue = "Merci beaucoup !\nAu revoir !";
         } else {
             if (dialogues[dialogueIndex] == null) {
@@ -89,5 +110,13 @@ public class Client extends Entity {
                 break;
         }
     }
-}
 
+    private void despawnSelf() {
+        for (int i = 0; i < gp.npc[gp.currentMap].length; i++) {
+            if (gp.npc[gp.currentMap][i] == this) {
+                gp.npc[gp.currentMap][i] = null;
+                break;
+            }
+        }
+    }
+}

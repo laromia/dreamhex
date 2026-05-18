@@ -45,11 +45,10 @@ public class Player extends Entity {
         direction = "down";
 
         // PLAYER STATUS - DreamHex
-        maxLife = 6;
-        life = maxLife;
-        attack = 2;
-        defense = 1;
         coin = 100; // Start with some money
+        maxLife = 10;
+        life = maxLife;
+        defense = 0;
     }
 
     public void setDefaultPositions() {
@@ -57,10 +56,9 @@ public class Player extends Entity {
         worldY = gp.tileSize * 21;
         direction = "down";
     }
-
+    
     public void restoreLifeAndMana() {
-        life = maxLife;
-        invincible = false;
+        // Empty for DreamHex - no life/mana system
     }
 
     public void setItems() {
@@ -93,22 +91,14 @@ public class Player extends Entity {
     }
 
     public void update() {
-        if (life <= 0) {
-            gp.gameState = gp.gameOverState;
-            gp.playSE(10); // Game over sound
-            System.out.println("DEBUG: PLAYER DEAD");
-            return;
-        }
-
-        // Handle invincibility frames
         if (invincible == true) {
             invincibleCounter++;
-            if (invincibleCounter > 60) {
+            if (invincibleCounter > 40) {
                 invincible = false;
                 invincibleCounter = 0;
             }
         }
-
+        
         if (keyH.upPressed == true || keyH.downPressed == true || keyH.leftPressed == true ||
                 keyH.rightPressed == true || keyH.enterPressed == true) {
 
@@ -131,7 +121,7 @@ public class Player extends Entity {
             pickUpObject(objIndex);
 
             // CHECK NPC COLLISION
-            int npcIndex = gp.cChecker.checkEntityInteraction(this, gp.npc);
+            int npcIndex = gp.cChecker.checkEntity(this, gp.npc);
             interactNPC(npcIndex);
 
             // CHECK EVENT
@@ -139,11 +129,23 @@ public class Player extends Entity {
 
             // IF COLLISION IS FALSE, PLAYER CAN MOVE
             if (collisionOn == false && keyH.enterPressed == false) {
-                move();
+                switch (direction) {
+                    case "up":
+                        worldY -= speed;
+                        break;
+                    case "down":
+                        worldY += speed;
+                        break;
+                    case "left":
+                        worldX -= speed;
+                        break;
+                    case "right":
+                        worldX += speed;
+                        break;
+                }
             }
 
-            // Consumption of enter is now handled inside checkEvent and interactNPC or here
-            keyH.checkEnter();
+            gp.keyH.enterPressed = false;
 
             spriteCounter++;
             if (spriteCounter > 13) {
@@ -183,11 +185,9 @@ public class Player extends Entity {
     }
 
     public void interactNPC(int i) {
-        if (gp.keyH.checkEnter() == true) {
-            System.out.println("DEBUG: Enter pressed near NPC index: " + i);
+        if (gp.keyH.enterPressed == true) {
             if (i != 999) {
                 Entity npc = gp.npc[gp.currentMap][i];
-                System.out.println("DEBUG: Interacting with NPC: " + npc.name);
                 
                 if (npc instanceof entity.Client) {
                     entity.Client client = (entity.Client) npc;
@@ -208,21 +208,13 @@ public class Player extends Entity {
                             inventory.remove(potionIndex);
                             coin += client.order.reward;
                             client.isServed = true;
-                            gp.playSE(1); // Sound for success
-                            gp.ui.currentDialogue = "Parfait, merci beaucoup !\nC'est exactement ce qu'il me fallait.";
-                        } else {
-                            gp.ui.currentDialogue = "Toujours en préparation ?\nJe repasserai plus tard alors.";
+                            gp.ui.addMessage("Vous avez vendu " + client.order.requestedPotion.name + " pour " + client.order.reward + " € !");
                         }
-                        gp.gameState = gp.dialogueState;
-                    } else {
-                        npc.speak();
-                        gp.gameState = gp.dialogueState;
                     }
-                } else {
-                    gp.playSE(17); // Dialogue open sound (speak.wav)
-                    npc.speak();
-                    gp.gameState = gp.dialogueState;
                 }
+                
+                gp.gameState = gp.dialogueState;
+                npc.speak();
             }
         }
     }
@@ -244,12 +236,7 @@ public class Player extends Entity {
         BufferedImage image = null;
         int tempScreenX = screenX;
         int tempScreenY = screenY;
-        
-        // Bobbing effect when standing still
-        if (keyH.upPressed == false && keyH.downPressed == false && 
-            keyH.leftPressed == false && keyH.rightPressed == false) {
-            tempScreenY += (int) (Math.sin(System.currentTimeMillis() / 300.0) * 2);
-        }
+        tempScreenY += (int) (Math.sin(System.currentTimeMillis() / 180.0) * 2);
 
         switch (direction) {
             case "up":

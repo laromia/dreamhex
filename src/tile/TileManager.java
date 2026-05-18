@@ -147,12 +147,7 @@ public class TileManager {
                     worldY - gp.tileSize < gp.player.worldY + gp.player.screenY) {
 
                 g2.drawImage(tile[tileNum].image, screenX, screenY, null);
-                
-                // DEBUG: Draw collision box for tiles
-                if (gp.debugMode && tile[tileNum].collision) {
-                    g2.setColor(new Color(255, 0, 0, 100));
-                    g2.fillRect(screenX, screenY, gp.tileSize, gp.tileSize);
-                }
+
             }
 
             worldCol++;

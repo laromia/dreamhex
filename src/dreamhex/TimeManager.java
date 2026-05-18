@@ -11,8 +11,8 @@ public class TimeManager {
     public int timeCounter;
     public float nightBlend;
     private float nightBlendTarget;
-    public final int NIGHT_DURATION = 1800; // 30 seconds at 60 FPS
-    public final int DAY_DURATION = 900; // 15 seconds at 60 FPS
+    public final int NIGHT_DURATION = 3600; // 1 minute at 60 FPS
+    public final int DAY_DURATION = 3600;
     
     public TimeManager(GamePanel gp) {
         this.gp = gp;
@@ -22,50 +22,39 @@ public class TimeManager {
         nightBlend = 1f;
         nightBlendTarget = 1f;
     }
+
+    public void forceTimeState(boolean night) {
+        isNight = night;
+        nightBlendTarget = night ? 1f : 0f;
+        nightBlend = nightBlendTarget;
+        timeCounter = 0;
+    }
     
     public void update() {
-        if (gp.gameState == gp.playState) {
-            timeCounter++;
-            
-            if (timeCounter % 180 == 0) { // Log every 3 seconds
-                System.out.println("DEBUG: CURRENT TIME = " + timeCounter + " (isNight=" + isNight + ")");
+        timeCounter++;
+        
+        nightBlend += (nightBlendTarget - nightBlend) * 0.03f;
+        if (nightBlend < 0f) nightBlend = 0f;
+        if (nightBlend > 1f) nightBlend = 1f;
+        
+        if (isNight) {
+            if (timeCounter >= NIGHT_DURATION) {
+                isNight = false;
+                nightBlendTarget = 0f;
+                timeCounter = 0;
+                gp.ui.addMessage("Le jour se lève! Il est temps de retourner à la boutique!");
+                gp.rebuildWorld("DAY_START");
+                gp.eHandler.teleport(1, 12, 13);
             }
-            
-            if (gp.debugMode && timeCounter % 300 == 0) {
-                System.out.println("DEBUG: TimeCounter: " + timeCounter + "/" + (isNight ? NIGHT_DURATION : DAY_DURATION));
-            }
-
-            // Smoother transition
-            nightBlend += (nightBlendTarget - nightBlend) * 0.005f;
-            if (Math.abs(nightBlend - nightBlendTarget) < 0.001f) nightBlend = nightBlendTarget;
-
-            if (isNight) {
-                if (timeCounter >= NIGHT_DURATION) {
-                    isNight = false;
-                    nightBlendTarget = 0f;
-                    timeCounter = 0;
-                    System.out.println("DEBUG: Transitioning to DAY. Day: " + dayCounter);
-                    gp.ui.addMessage("Le jour se lève ! Les clients arrivent à la boutique.");
-
-                    // Transition logic handled by WorldManager
-                    gp.worldManager.onDayStart();
-
-                    gp.eHandler.teleport(1, 12, 13);
-                }
-            } else {
-                if (timeCounter >= DAY_DURATION) {
-                    isNight = true;
-                    nightBlendTarget = 1f;
-                    timeCounter = 0;
-                    dayCounter++;
-                    System.out.println("DEBUG: Transitioning to NIGHT. Day: " + dayCounter);
-                    gp.ui.addMessage("La nuit tombe ! Il est temps d'aller explorer.");
-
-                    // Transition logic handled by WorldManager
-                    gp.worldManager.onNightStart();
-
-                    gp.eHandler.teleport(0, 10, 39);
-                }
+        } else {
+            if (timeCounter >= DAY_DURATION) {
+                isNight = true;
+                nightBlendTarget = 1f;
+                timeCounter = 0;
+                dayCounter++;
+                gp.ui.addMessage("La nuit tombe! Il est temps d'aller explorer!");
+                gp.rebuildWorld("NIGHT_START");
+                gp.eHandler.teleport(0, 10, 39);
             }
         }
     }

@@ -14,7 +14,7 @@ public class DatabaseConnection {
 
     private static final String USER = "dreamhex_user";
     private static final String PASSWORD = "DreamHex123";
-
+        
     public static Connection getConnection() {
 
         try {

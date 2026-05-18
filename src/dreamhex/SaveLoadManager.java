@@ -8,6 +8,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Properties;
 import main.GamePanel;
+import object.Ingredient;
+import object.Potion;
 
 public class SaveLoadManager {
     
@@ -51,8 +53,8 @@ public class SaveLoadManager {
                 CREATE TABLE Player (
                     id INT PRIMARY KEY IDENTITY(1,1),
                     name NVARCHAR(50),
-                    coin INT,
-                    day INT,
+                    gold INT,
+                    currentDay INT,
                     isNight BIT
                 )
                 """;
@@ -81,6 +83,10 @@ public class SaveLoadManager {
     }
     
     public void saveGame() {
+        System.out.println("DEBUG: SAVE START"
+                + " | useSQLServer=" + useSQLServer
+                + " | connectionNull=" + (connection == null)
+                + " | inventorySize=" + gp.player.inventory.size());
         if (useSQLServer && connection != null) {
             saveGameSQL();
         } else {
@@ -89,85 +95,164 @@ public class SaveLoadManager {
     }
     
     private void saveGameSQL() {
+
+    try {
+
+        // Disable auto-commit for transaction
+        connection.setAutoCommit(false);
+
+        // ============================================
+        // DELETE OLD SAVE
+        // ============================================
+
+        Statement clearStmt = connection.createStatement();
+
+        clearStmt.executeUpdate("DELETE FROM Inventory");
+        clearStmt.executeUpdate("DELETE FROM Player");
+
+        System.out.println("DEBUG: OLD SAVE CLEARED");
+
+        // ============================================
+        // INSERT PLAYER
+        // ============================================
+
+        String insertPlayer =
+                "INSERT INTO Player (name, gold, currentDay, isNight) VALUES (?, ?, ?, ?)";
+
+        PreparedStatement pstmtPlayer =
+                connection.prepareStatement(insertPlayer, Statement.RETURN_GENERATED_KEYS);
+
+        pstmtPlayer.setString(1, "Sorcière");
+        pstmtPlayer.setInt(2, gp.player.coin);
+        pstmtPlayer.setInt(3, gp.timeManager.getDay());
+        pstmtPlayer.setBoolean(4, gp.timeManager.isNight);
+
+        pstmtPlayer.executeUpdate();
+
+        System.out.println("DEBUG: SQL INSERT PLAYER executed");
+
+        // ============================================
+        // GET PLAYER ID
+        // ============================================
+
+        ResultSet rs = pstmtPlayer.getGeneratedKeys();
+
+        int playerId = 0;
+
+        if (rs.next()) {
+            playerId = rs.getInt(1);
+        }
+
+        // ============================================
+        // INSERT INVENTORY
+        // ============================================
+
+        String insertItem =
+                "INSERT INTO Inventory (playerId, itemName, itemType, quantity) VALUES (?, ?, ?, ?)";
+
+        PreparedStatement pstmtItem =
+                connection.prepareStatement(insertItem);
+
+        for (int i = 0; i < gp.player.inventory.size(); i++) {
+
+            entity.Entity item = gp.player.inventory.get(i);
+
+            pstmtItem.setInt(1, playerId);
+
+            pstmtItem.setString(2, item.name);
+
+            pstmtItem.setString(
+                    3,
+                    item instanceof Potion
+                            ? "Potion"
+                            : item instanceof Ingredient
+                            ? "Ingredient"
+                            : "Other"
+            );
+
+            pstmtItem.setInt(4, 1);
+
+            pstmtItem.addBatch();
+        }
+
+        int[] batchResult = pstmtItem.executeBatch();
+
+        System.out.println("DEBUG: SQL INSERT INVENTORY executed");
+
+        // ============================================
+        // COMMIT TRANSACTION
+        // ============================================
+
+        connection.commit();
+
+        System.out.println(
+                "DEBUG: PLAYER SQL SAVE SUCCESS"
+                        + " | id=" + playerId
+                        + " | gold=" + gp.player.coin
+                        + " | currentDay=" + gp.timeManager.getDay()
+                        + " | isNight=" + gp.timeManager.isNight
+        );
+
+        System.out.println(
+                "DEBUG: INVENTORY SQL SAVE SUCCESS | rows="
+                        + (batchResult == null ? 0 : batchResult.length)
+        );
+
+        System.out.println("DEBUG: SAVE END SUCCESS");
+
+        System.out.println("Jeu sauvegardé dans SQL Server !");
+
+        gp.ui.addMessage("Jeu sauvegardé !");
+
+    } catch (SQLException e) {
+
+        System.err.println("Erreur lors de la sauvegarde SQL !");
+        e.printStackTrace();
+
         try {
-            // Désactiver l'auto-commit pour transaction
-            connection.setAutoCommit(false);
-            
-            // 1. Sauvegarder le joueur
-            String insertPlayer = "INSERT INTO Player (name, coin, day, isNight) VALUES (?, ?, ?, ?)";
-            PreparedStatement pstmtPlayer = connection.prepareStatement(insertPlayer, Statement.RETURN_GENERATED_KEYS);
-            pstmtPlayer.setString(1, "Sorcière");
-            pstmtPlayer.setInt(2, gp.player.coin);
-            pstmtPlayer.setInt(3, gp.timeManager.getDay());
-            pstmtPlayer.setBoolean(4, gp.timeManager.isNight);
-            pstmtPlayer.executeUpdate();
-            
-            // Récupérer l'ID du joueur
-            ResultSet rs = pstmtPlayer.getGeneratedKeys();
-            int playerId = 0;
-            if (rs.next()) {
-                playerId = rs.getInt(1);
-            }
-            
-            // 2. Sauvegarder l'inventaire
-            String insertItem = "INSERT INTO Inventory (playerId, itemName, itemType, quantity) VALUES (?, ?, ?, ?)";
-            PreparedStatement pstmtItem = connection.prepareStatement(insertItem);
-            
-            for (int i = 0; i < gp.player.inventory.size(); i++) {
-                entity.Entity item = gp.player.inventory.get(i);
-                pstmtItem.setInt(1, playerId);
-                pstmtItem.setString(2, item.name);
-                pstmtItem.setString(3, item.type == 6 ? "Potion" : "Ingredient");
-                pstmtItem.setInt(4, 1);
-                pstmtItem.addBatch();
-            }
-            
-            pstmtItem.executeBatch();
-            
-            // Valider la transaction
-            connection.commit();
-            System.out.println("Jeu sauvegardé dans SQL Server !");
-            gp.ui.addMessage("Jeu sauvegardé !");
-            
+
+            connection.rollback();
+
+            System.out.println("DEBUG: TRANSACTION ROLLBACK");
+
+        } catch (SQLException ex) {
+
+            ex.printStackTrace();
+        }
+
+    } finally {
+
+        try {
+
+            connection.setAutoCommit(true);
+
         } catch (SQLException e) {
-            System.err.println("Erreur lors de la sauvegarde SQL !");
+
             e.printStackTrace();
-            try {
-                connection.rollback();
-            } catch (SQLException ex) {
-                ex.printStackTrace();
-            }
-        } finally {
-            try {
-                connection.setAutoCommit(true);
-            } catch (SQLException e) {
-                e.printStackTrace();
-            }
         }
     }
+}
     
     private void saveGameLocal() {
         try {
             Properties props = new Properties();
             
-            // Save player data
             props.setProperty("player.coin", String.valueOf(gp.player.coin));
             props.setProperty("time.day", String.valueOf(gp.timeManager.getDay()));
             props.setProperty("time.isNight", String.valueOf(gp.timeManager.isNight));
             
-            // Save inventory
             props.setProperty("inventory.size", String.valueOf(gp.player.inventory.size()));
             for (int i = 0; i < gp.player.inventory.size(); i++) {
                 entity.Entity item = gp.player.inventory.get(i);
                 props.setProperty("inventory." + i + ".name", item.name);
-                props.setProperty("inventory." + i + ".type", item.type == 6 ? "Potion" : "Ingredient");
+                props.setProperty("inventory." + i + ".type", item instanceof Potion ? "Potion" : item instanceof Ingredient ? "Ingredient" : "Other");
             }
             
-            // Write to file
             try (FileOutputStream fos = new FileOutputStream(SAVE_FILE)) {
                 props.store(fos, "DreamHex Game Save");
             }
             
+            System.out.println("DEBUG: SAVE END SUCCESS");
             System.out.println("Jeu sauvegardé localement !");
             gp.ui.addMessage("Jeu sauvegardé !");
             
@@ -194,9 +279,9 @@ public class SaveLoadManager {
             
             if (rsPlayer.next()) {
                 int playerId = rsPlayer.getInt("id");
-                gp.player.coin = rsPlayer.getInt("coin");
-                gp.timeManager.dayCounter = rsPlayer.getInt("day");
-                gp.timeManager.isNight = rsPlayer.getBoolean("isNight");
+                gp.player.coin = rsPlayer.getInt("gold");
+                gp.timeManager.dayCounter = rsPlayer.getInt("currentDay");
+                gp.timeManager.forceTimeState(rsPlayer.getBoolean("isNight"));
                 
                 // Vider l'inventaire actuel
                 gp.player.inventory.clear();
@@ -217,6 +302,7 @@ public class SaveLoadManager {
                 
                 System.out.println("Jeu chargé depuis SQL Server !");
                 gp.ui.addMessage("Jeu chargé !");
+                gp.fullResetAfterLoad();
             } else {
                 gp.ui.addMessage("Aucune sauvegarde trouvée !");
             }
@@ -243,7 +329,7 @@ public class SaveLoadManager {
             // Load player data
             gp.player.coin = Integer.parseInt(props.getProperty("player.coin", "0"));
             gp.timeManager.dayCounter = Integer.parseInt(props.getProperty("time.day", "1"));
-            gp.timeManager.isNight = Boolean.parseBoolean(props.getProperty("time.isNight", "false"));
+            gp.timeManager.forceTimeState(Boolean.parseBoolean(props.getProperty("time.isNight", "false")));
             
             // Load inventory
             gp.player.inventory.clear();
@@ -256,6 +342,7 @@ public class SaveLoadManager {
             
             System.out.println("Jeu chargé localement !");
             gp.ui.addMessage("Jeu chargé !");
+            gp.fullResetAfterLoad();
             
         } catch (IOException e) {
             System.err.println("Erreur lors du chargement local !");
@@ -269,12 +356,20 @@ public class SaveLoadManager {
                 gp.player.inventory.add(new object.OBJ_HealthPotion(gp));
             } else if (itemName.equals("Potion de Mana")) {
                 gp.player.inventory.add(new object.OBJ_ManaPotion(gp));
+            } else if (itemName.equals("Élixir du Crépuscule")) {
+                gp.player.inventory.add(new object.OBJ_ElixirCrepuscule(gp));
+            } else if (itemName.equals("Potion de Fortune")) {
+                gp.player.inventory.add(new object.OBJ_PotionFortune(gp));
             }
         } else if (itemType.equals("Ingredient")) {
             if (itemName.equals("Fleur de Lune")) {
                 gp.player.inventory.add(new object.OBJ_Moonflower(gp));
             } else if (itemName.equals("Poussière d'Étoile")) {
                 gp.player.inventory.add(new object.OBJ_StarDust(gp));
+            } else if (itemName.equals("Mousse Nocturne")) {
+                gp.player.inventory.add(new object.OBJ_NightMoss(gp));
+            } else if (itemName.equals("Éclat de Cristal")) {
+                gp.player.inventory.add(new object.OBJ_CrystalShard(gp));
             }
         }
     }

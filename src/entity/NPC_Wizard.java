@@ -29,34 +29,45 @@ public class NPC_Wizard extends Entity {
     }
     
     public void setDialogue() {
-        if (gp.timeManager != null && gp.timeManager.isNight) {
-            dialogues[0] = "Vous errez à des heures étranges...";
-            dialogues[1] = "Faites attention dehors, cette nuit.";
-            dialogues[2] = "La forêt change après minuit.";
-            dialogues[3] = "Encore en quête d'ingrédients ?";
-            dialogues[4] = "Les lanternes n'éclairent pas tout...";
-            dialogues[5] = "J'ai entendu des pas entre les arbres.";
-        } else {
-            dialogues[0] = "Une belle journée pour la cueillette.";
-            dialogues[1] = "Avez-vous vu le marchand aujourd'hui ?";
-            dialogues[2] = "Le soleil fait du bien aux plantes.";
-            dialogues[3] = "Préparez bien vos potions avant la nuit.";
-            dialogues[4] = null;
-            dialogues[5] = null;
-        }
+        dialogues[0] = "Vous errez à des heures étranges...";
+        dialogues[1] = "Faites attention dehors, cette nuit.";
+        dialogues[2] = "La forêt change après minuit.";
+        dialogues[3] = "Encore en quête d'ingrédients ?";
+        dialogues[4] = "Les lanternes n'éclairent pas tout...";
+        dialogues[5] = "J'ai entendu des pas entre les arbres.";
     }
     
     @Override
     public void setAction() {
-        // More active movement: shorter interval, lower pause chance
-        int interval = gp.timeManager != null && gp.timeManager.isNight ? 30 : 50;
-        int pauseChance = gp.timeManager != null && gp.timeManager.isNight ? 10 : 8;
-        wander(interval, pauseChance, 5, 20);
+        int interval = gp.timeManager != null && gp.timeManager.isNight ? 80 : 120;
+        int pauseChance = gp.timeManager != null && gp.timeManager.isNight ? 35 : 25;
+        wander(interval, pauseChance, 20, 70);
     }
     
     @Override
     public void speak() {
-        setDialogue(); // Refresh dialogues based on time
-        super.speak();
+        int max = 0;
+        for (int i = 0; i < dialogues.length; i++) {
+            if (dialogues[i] == null) break;
+            max = i + 1;
+        }
+        if (max == 0) return;
+        int idx = (int) (Math.random() * max);
+        gp.ui.currentDialogue = dialogues[idx];
+        
+        switch (gp.player.direction) {
+            case "up":
+                direction = "down";
+                break;
+            case "down":
+                direction = "up";
+                break;
+            case "left":
+                direction = "right";
+                break;
+            case "right":
+                direction = "left";
+                break;
+        }
     }
 }

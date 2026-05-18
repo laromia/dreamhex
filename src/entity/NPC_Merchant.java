@@ -20,13 +20,6 @@ public class NPC_Merchant extends Entity {
         setShopInventory();
     }
     
-    @Override
-    public void setAction() {
-        int interval = gp.timeManager != null && gp.timeManager.isNight ? 50 : 70;
-        int pauseChance = 15;
-        wander(interval, pauseChance, 15, 40);
-    }
-    
     public void getImage() {
         down1 = setup("/res/npc/merchant_down_1", gp.tileSize, gp.tileSize);
         down2 = setup("/res/npc/merchant_down_2", gp.tileSize, gp.tileSize);
@@ -51,6 +44,13 @@ public class NPC_Merchant extends Entity {
         inventory.add(new OBJ_HealthPotion(gp));
         inventory.add(new OBJ_ManaPotion(gp));
         inventory.add(new OBJ_ManaPotion(gp));
+    }
+    
+    @Override
+    public void setAction() {
+        int interval = gp.timeManager != null && gp.timeManager.isNight ? 140 : 180;
+        int pauseChance = 45;
+        wander(interval, pauseChance, 40, 90);
     }
     
     @Override

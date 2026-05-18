@@ -68,7 +68,6 @@ public class GamePanel extends JPanel implements Runnable {
     Config config = new Config(this);
     public PathFinder pFinder = new PathFinder(this);
     Thread gameThread;
-    public boolean debugMode = false;
 
     // ENTITY AND OBJECT
     public Player player = new Player(this, keyH);
@@ -79,7 +78,6 @@ public class GamePanel extends JPanel implements Runnable {
     public Entity projectile[][] = new Entity[maxMap][20];
     // public ArrayList<Entity> projectileList = new ArrayList<>();
     public ArrayList<Entity> particleList = new ArrayList<>();
-    ArrayList<Entity> entityList = new ArrayList<>();
     private BufferedImage lightingFilter;
     private BufferedImage fogTexture;
     private int fogOffsetX;
@@ -89,7 +87,6 @@ public class GamePanel extends JPanel implements Runnable {
 
     // DREAMHEX SYSTEMS
     public TimeManager timeManager;
-    public WorldManager worldManager;
     public Shop shop;
     public CraftingManager craftingManager;
     public SaveLoadManager saveLoadManager;
@@ -126,18 +123,15 @@ public class GamePanel extends JPanel implements Runnable {
     }
 
     public void setupGame() {
-        aSetter.setObject();
-        aSetter.setNPC();
-        aSetter.setMonster();
-        aSetter.setInteractiveTile();
-        
         // Initialize DreamHex systems
         timeManager = new TimeManager(this);
-        worldManager = new WorldManager(this);
         shop = new Shop();
         craftingManager = new CraftingManager(this);
         saveLoadManager = new SaveLoadManager(this);
         lastIsNight = timeManager.isNight;
+
+        rebuildWorld("SETUP");
+        applySpawnPositionForTime();
         
         gameState = titleState;
 
@@ -152,8 +146,7 @@ public class GamePanel extends JPanel implements Runnable {
     public void retry() {
         player.setDefaultPositions();
         player.restoreLifeAndMana();
-        aSetter.setNPC();
-        aSetter.setMonster();
+        rebuildWorld("RETRY");
     }
 
     public void restart() {
@@ -161,10 +154,12 @@ public class GamePanel extends JPanel implements Runnable {
         player.setDefaultPositions();
         player.restoreLifeAndMana();
         player.setItems();
-        aSetter.setObject();
-        aSetter.setNPC();
-        aSetter.setMonster();
-        aSetter.setInteractiveTile();
+        if (timeManager != null) {
+            timeManager.forceTimeState(true);
+            timeManager.dayCounter = 1;
+        }
+        rebuildWorld("RESTART");
+        applySpawnPositionForTime();
     }
 
     public void setFullScreen() {
@@ -218,8 +213,6 @@ public class GamePanel extends JPanel implements Runnable {
     }
 
     public void update() {
-        if (rng.nextInt(200) == 0) System.out.println("GAME LOOP ACTIVE - Map: " + currentMap + " State: " + gameState + " Time: " + timeManager.timeCounter);
-        
         if (gameState == playState) {
             // Update time manager
             timeManager.update();
@@ -236,22 +229,13 @@ public class GamePanel extends JPanel implements Runnable {
             }
 
             // MONSTER
-            int monsterCount = 0;
             for (int i = 0; i < monster[currentMap].length; i++) {
                 if (monster[currentMap][i] != null) {
-                    monsterCount++;
-                    if (monster[currentMap][i].alive && !monster[currentMap][i].dying) {
-                        monster[currentMap][i].update();
-                    }
-                    if (!monster[currentMap][i].alive) {
-                        monster[currentMap][i] = null;
-                    }
+                    monster[currentMap][i].update();
                 }
             }
-            if (debugMode && rng.nextInt(300) == 0) {
-                System.out.println("DEBUG: Map " + currentMap + " has " + monsterCount + " monsters in update loop.");
-            }
 
+            // INTERACTIVE TILE
             for (int i = 0; i < iTile[currentMap].length; i++) {
                 if (iTile[currentMap][i] != null) {
                     iTile[currentMap][i].update();
@@ -294,55 +278,49 @@ public class GamePanel extends JPanel implements Runnable {
                 }
             }
 
-            // ADD ENTITIES TO THE LIST
-            entityList.add(player);
-
-            for (int i = 0; i < npc[currentMap].length; i++) {
-                if (npc[currentMap][i] != null) {
-                    entityList.add(npc[currentMap][i]);
-                }
-            }
-
-            for (int i = 0; i < monster[currentMap].length; i++) {
-                if (monster[currentMap][i] != null) {
-                    entityList.add(monster[currentMap][i]);
-                    if (debugMode && rng.nextInt(600) == 0) {
-                        System.out.println("DEBUG: Adding monster " + monster[currentMap][i].name + " to entityList for drawing.");
-                    }
-                }
-            }
-
+            ArrayList<Entity> objectList = new ArrayList<>();
             for (int i = 0; i < obj[currentMap].length; i++) {
                 if (obj[currentMap][i] != null) {
-                    entityList.add(obj[currentMap][i]);
+                    objectList.add(obj[currentMap][i]);
                 }
             }
-            
+            Collections.sort(objectList, new Comparator<Entity>() {
+                @Override
+                public int compare(Entity e1, Entity e2) {
+                    return Integer.compare(e1.worldY, e2.worldY);
+                }
+            });
+            for (int i = 0; i < objectList.size(); i++) {
+                objectList.get(i).draw(g2);
+            }
+
+            ArrayList<Entity> characterList = new ArrayList<>();
+            characterList.add(player);
+            for (int i = 0; i < npc[currentMap].length; i++) {
+                if (npc[currentMap][i] != null) {
+                    characterList.add(npc[currentMap][i]);
+                }
+            }
+            for (int i = 0; i < monster[currentMap].length; i++) {
+                if (monster[currentMap][i] != null) {
+                    characterList.add(monster[currentMap][i]);
+                }
+            }
             for (int i = 0; i < particleList.size(); i++) {
                 Entity p = particleList.get(i);
                 if (p != null) {
-                    entityList.add(p);
+                    characterList.add(p);
                 }
             }
-
-            // SORT
-            Collections.sort(entityList, new Comparator<Entity>() {
-
+            Collections.sort(characterList, new Comparator<Entity>() {
                 @Override
                 public int compare(Entity e1, Entity e2) {
-                    int result = Integer.compare(e1.worldY, e2.worldY);
-                    return result;
+                    return Integer.compare(e1.worldY, e2.worldY);
                 }
-
             });
-
-            // DRAW ENTITIES
-            for (int i = 0; i < entityList.size(); i++) {
-                entityList.get(i).draw(g2);
+            for (int i = 0; i < characterList.size(); i++) {
+                characterList.get(i).draw(g2);
             }
-
-            // EMPTY ENTITIES
-            entityList.clear();
 
             drawAtmosphere(g2);
 
@@ -423,13 +401,6 @@ public class GamePanel extends JPanel implements Runnable {
     private void drawAtmosphere(Graphics2D g2) {
         if (timeManager == null) return;
         float night = timeManager.getNightBlend();
-        
-        // Update fog offset
-        fogOffsetX += 1;
-        fogOffsetY += 1;
-        if (fogOffsetX > 256) fogOffsetX = 0;
-        if (fogOffsetY > 256) fogOffsetY = 0;
-        
         if (night <= 0.001f) return;
         
         ensureAtmosphereAssets();
@@ -438,63 +409,145 @@ public class GamePanel extends JPanel implements Runnable {
         lg.setComposite(AlphaComposite.Clear);
         lg.fillRect(0, 0, screenWidth, screenHeight);
         lg.setComposite(AlphaComposite.SrcOver);
+        lg.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        lg.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        lg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         
-        // Ambient color (deep blue/purple)
-        int baseAlpha = (int) (180 * night);
-        lg.setColor(new Color(10, 5, 35, baseAlpha));
+        int baseAlpha = (int) (200 * night);
+        lg.setColor(new Color(10, 0, 25, baseAlpha));
         lg.fillRect(0, 0, screenWidth, screenHeight);
         
-        // Player light source
         int cx = player.screenX + tileSize / 2;
         int cy = player.screenY + tileSize / 2;
-        int radius = (int) (tileSize * (3.5 + 0.2 * Math.sin(System.currentTimeMillis() / 400.0)));
+        float radius = tileSize * (4.5f + (0.8f * (float) Math.sin(System.currentTimeMillis() / 220.0)));
         
-        RadialGradientPaint rgp = new RadialGradientPaint(
-            new Point2D.Float(cx, cy),
-            radius,
-            new float[]{0f, 1f},
-            new Color[]{new Color(0, 0, 0, 0), new Color(10, 5, 35, baseAlpha)}
-        );
-        lg.setPaint(rgp);
-        lg.setComposite(AlphaComposite.DstIn);
-        lg.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
+        Composite before = lg.getComposite();
+        lg.setComposite(AlphaComposite.DstOut);
+        float[] dist = new float[] { 0f, 1f };
+        Color[] cols = new Color[] { new Color(0, 0, 0, 255), new Color(0, 0, 0, 0) };
+        RadialGradientPaint paint = new RadialGradientPaint(new Point2D.Float(cx, cy), radius, dist, cols);
+        lg.setPaint(paint);
+        lg.fillOval((int) (cx - radius), (int) (cy - radius), (int) (radius * 2), (int) (radius * 2));
+        lg.setComposite(before);
         lg.dispose();
         
         g2.drawImage(lightingFilter, 0, 0, null);
         
-        // Draw Fog
-        if (night > 0.3f) {
-            float fogAlpha = (night - 0.3f) * 0.3f;
-            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, fogAlpha));
-            for (int y = -256; y < screenHeight + 256; y += 256) {
-                for (int x = -256; x < screenWidth + 256; x += 256) {
-                    g2.drawImage(fogTexture, x + (fogOffsetX % 256), y + (fogOffsetY % 256), null);
-                }
+        fogOffsetX = (fogOffsetX + 1) % fogTexture.getWidth();
+        fogOffsetY = (fogOffsetY + 1) % fogTexture.getHeight();
+        float fogAlpha = 0.05f + (0.08f * night);
+        Composite c0 = g2.getComposite();
+        g2.setComposite(AlphaComposite.SrcOver.derive(fogAlpha));
+        for (int y = -fogTexture.getHeight(); y < screenHeight + fogTexture.getHeight(); y += fogTexture.getHeight()) {
+            for (int x = -fogTexture.getWidth(); x < screenWidth + fogTexture.getWidth(); x += fogTexture.getWidth()) {
+                g2.drawImage(fogTexture, x - fogOffsetX, y - fogOffsetY, null);
             }
-            g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 1f));
         }
+        g2.setComposite(c0);
         
-        // Draw Fireflies
-        if (night > 0.4f) {
-            drawFireflies(g2, night);
-        }
+        drawFireflies(g2, night);
     }
     
     private void drawFireflies(Graphics2D g2, float night) {
+        if (night < 0.35f) return;
         Composite c0 = g2.getComposite();
-        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.6f * night));
+        g2.setComposite(AlphaComposite.SrcOver.derive(0.25f * night));
         long t = System.currentTimeMillis();
-        int count = 15;
+        int count = 10;
         for (int i = 0; i < count; i++) {
-            int sx = (int) ((Math.sin((t / 1000.0) + i * 1.7) * 0.6 + 0.5) * screenWidth);
-            int sy = (int) ((Math.cos((t / 1200.0) + i * 2.1) * 0.6 + 0.5) * screenHeight);
-            int r = 2 + (i % 3);
-            
-            // Pulsing effect
-            float pulse = (float) (Math.sin((t / 500.0) + i) * 0.5 + 0.5);
-            g2.setColor(new Color(200, 255, 150, (int) (100 + 155 * pulse)));
+            int sx = (int) ((Math.sin((t / 600.0) + i * 1.7) * 0.5 + 0.5) * screenWidth);
+            int sy = (int) ((Math.cos((t / 780.0) + i * 2.1) * 0.5 + 0.5) * screenHeight);
+            int r = 2 + (i % 2);
+            g2.setColor(new Color(200, 170, 255, 180));
             g2.fillOval(sx, sy, r, r);
         }
         g2.setComposite(c0);
+    }
+
+    public void rebuildWorld(String reason) {
+        clearWorldState();
+        aSetter.setInteractiveTile();
+        aSetter.setObject();
+        aSetter.setNPC();
+        aSetter.setMonster();
+        printWorldSummary(reason);
+    }
+
+    public void fullResetAfterLoad() {
+        rebuildWorld("LOAD");
+        if (timeManager != null && timeManager.isNight) {
+            currentMap = 0;
+            player.worldX = tileSize * 10;
+            player.worldY = tileSize * 39;
+        } else {
+            currentMap = 1;
+            player.worldX = tileSize * 12;
+            player.worldY = tileSize * 13;
+        }
+        gameState = playState;
+    }
+
+    private void applySpawnPositionForTime() {
+        if (timeManager != null && timeManager.isNight) {
+            currentMap = 0;
+            player.worldX = tileSize * 10;
+            player.worldY = tileSize * 39;
+            player.direction = "down";
+        } else {
+            currentMap = 1;
+            player.worldX = tileSize * 12;
+            player.worldY = tileSize * 13;
+            player.direction = "down";
+        }
+    }
+
+    private void clearWorldState() {
+        for (int map = 0; map < maxMap; map++) {
+            for (int i = 0; i < obj[map].length; i++) obj[map][i] = null;
+            for (int i = 0; i < npc[map].length; i++) npc[map][i] = null;
+            for (int i = 0; i < monster[map].length; i++) monster[map][i] = null;
+            for (int i = 0; i < iTile[map].length; i++) iTile[map][i] = null;
+            for (int i = 0; i < projectile[map].length; i++) projectile[map][i] = null;
+        }
+        particleList.clear();
+    }
+
+    private void printWorldSummary(String reason) {
+        int obj0 = countNonNull(obj[0]);
+        int obj1 = countNonNull(obj[1]);
+        int npc0 = countNonNull(npc[0]);
+        int npc1 = countNonNull(npc[1]);
+        int mon0 = countNonNull(monster[0]);
+        int mon1 = countNonNull(monster[1]);
+        int it0 = countNonNull(iTile[0]);
+        int it1 = countNonNull(iTile[1]);
+
+        boolean tilesOk = tileM != null && tileM.mapTileNum != null
+                && tileM.mapTileNum.length > 1
+                && tileM.mapTileNum[0] != null
+                && tileM.mapTileNum[1] != null;
+
+        System.out.println(
+                "DEBUG: WORLD SUMMARY [" + reason + "]"
+                        + " | currentMap=" + currentMap
+                        + " | isNight=" + (timeManager != null && timeManager.isNight)
+                        + " | obj0=" + obj0 + " obj1=" + obj1
+                        + " | npc0=" + npc0 + " npc1=" + npc1
+                        + " | mon0=" + mon0 + " mon1=" + mon1
+                        + " | iTile0=" + it0 + " iTile1=" + it1
+                        + " | tilesOk=" + tilesOk
+        );
+    }
+
+    private int countNonNull(Entity[] arr) {
+        int c = 0;
+        for (Entity e : arr) if (e != null) c++;
+        return c;
+    }
+
+    private int countNonNull(InteractiveTile[] arr) {
+        int c = 0;
+        for (InteractiveTile e : arr) if (e != null) c++;
+        return c;
     }
 }

@@ -8,14 +8,6 @@ public class KeyHandler implements KeyListener {
 
     public boolean upPressed, downPressed, leftPressed, rightPressed, enterPressed, shotKeyPressed;
 
-    public boolean checkEnter() {
-        if (enterPressed) {
-            enterPressed = false;
-            return true;
-        }
-        return false;
-    }
-
     public KeyHandler(GamePanel gp) {
         this.gp = gp;
     }
@@ -29,15 +21,9 @@ public class KeyHandler implements KeyListener {
     public void keyPressed(KeyEvent e) {
         int code = e.getKeyCode();
 
-        // DEBUG MODE TOGGLE
-        if (code == KeyEvent.VK_H) {
-            gp.debugMode = !gp.debugMode;
-            System.out.println("DEBUG: H pressed. DEBUG MODE: " + (gp.debugMode ? "ON" : "OFF"));
-        }
-
         // TITLE STATE
         if (gp.gameState == gp.titleState) {
-            titleState(code);
+            titleState(code);                                                                     
         }
 
         // PLAY STATE
@@ -423,7 +409,7 @@ public class KeyHandler implements KeyListener {
         if (code == KeyEvent.VK_ENTER) {
             if (gp.ui.commandNum >= 0 && gp.ui.commandNum < gp.craftingManager.recipes.size()) {
                 boolean crafted = gp.craftingManager.craft(gp.craftingManager.recipes.get(gp.ui.commandNum), gp.player);
-                gp.playSE(crafted ? 8 : 9); // levelup sound for success, cursor sound for fail
+                gp.playSE(crafted ? 4 : 9);
             }
         }
     }
