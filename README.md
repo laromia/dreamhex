@@ -1,4 +1,4 @@
-# Java 2D Game Project (Work in Progress)
+# Java 2D Game Project 
 
 This repository contains a Java 2D game project that I've been working on, inspired by a tutorial from Ryisnow on YouTube. Please note that this project is a work in progress, and I'm sharing it to keep my GitHub account active and to potentially inspire others who are interested in game development.
 
