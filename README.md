@@ -1,35 +1,81 @@
-# Java 2D Game Project 
+# 🎮 DreamHex - Java 2D Adventure Game
 
-This repository contains a Java 2D game project that I've been working on, inspired by a tutorial from Ryisnow on YouTube. Please note that this project is a work in progress, and I'm sharing it to keep my GitHub account active and to potentially inspire others who are interested in game development.
+DreamHex is a 2D adventure game developed in Java as part of my learning journey in object-oriented programming and game development.
 
-## Project Overview
+This project allowed me to strengthen my understanding of Java fundamentals while implementing core game development concepts such as player movement, collision detection, sprite animation, game loops, and event handling.
 
-This Java 2D game project is aimed at helping me learn game development using Java. I followed along with the tutorial by Ryisnow to create this game. While the code is not yet finished, I've decided to share it here as a way to track my progress and share what I've learned.
+---
 
-## Getting Started
+## 🚀 Features
 
-To run this game on your local machine, you will need:
+- Player movement and keyboard controls
+- Animated character sprites
+- Collision detection
+- Interactive game world
+- Tile-based map rendering
+- Object-Oriented Programming architecture
+- Inventory and item interaction
+- Basic combat and game mechanics *(if implemented)*
 
-1. **Java Development Kit (JDK)**: Ensure you have Java installed. You can download it from [Oracle](https://www.oracle.com/java/technologies/javase-downloads.html) or use an open-source alternative like OpenJDK.
+---
 
-2. **Integrated Development Environment (IDE)**: You can use any Java-compatible IDE, such as Eclipse, IntelliJ IDEA, or Visual Studio Code.
+## 🛠️ Technologies
 
-3. **Clone the Repository**: Use the following command to clone this repository to your local machine:
+- Java
+- Java Swing / Java2D
+- Object-Oriented Programming (OOP)
 
-   ```bash
-   git clone https://github.com/auriorajaa/Java2DGame.git
-   ```
+---
 
-4. **Open the Project**: Open the project in your chosen IDE.
+## 📚 What I Learned
 
-5. **Run the Game**: Run the game's main class to start the game. Please note that since this is a work in progress, there may be incomplete or buggy features.
+Throughout this project, I gained practical experience with:
 
-## Issues and Feedback
+- Designing applications using OOP principles
+- Managing game loops and rendering
+- Handling user input and events
+- Organizing large Java projects
+- Working with sprites and tile maps
+- Debugging and optimizing Java applications
 
-If you encounter any issues while running the game or have suggestions for improvement, please open an issue on this repository. Your feedback is valuable, and it may help me enhance the project.
+---
 
-## Acknowledgments
+## ▶️ Getting Started
 
-I want to express my gratitude to Ryisnow for creating the tutorial that inspired this project. Learning from others' work is a valuable way to grow as a developer, and I hope this project can inspire others in the same way.
+### Prerequisites
 
-Thank you for visiting my GitHub repository, and I hope you find this project interesting!
+- Java Development Kit (JDK 17 or later recommended)
+- IntelliJ IDEA, Eclipse or Visual Studio Code
+
+### Installation
+
+Clone the repository:
+
+```bash
+git clone https://github.com/laromia/Java2DGame.git
+```
+
+Open the project in your preferred IDE and run the main class to start the game.
+
+---
+
+## 📌 Project Status
+
+🚧 This project is still under development.
+
+New features and improvements are continuously being added as I continue learning Java and game development.
+
+---
+
+## 🙏 Acknowledgements
+
+This project was inspired by educational content from **Ryisnow** on YouTube. The tutorial served as a learning resource while I expanded my understanding by implementing and experimenting with the project's architecture and features.
+
+---
+
+## 👩‍💻 Author
+
+**Aicha Ferouat**
+
+Computer Engineering Student  
+Full Stack Development
